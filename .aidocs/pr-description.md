@@ -1,16 +1,18 @@
 # Problem
 
+This PR is the first step toward making accepted slash commands behave like part of command history. It deliberately starts with local TUI recall only: accepted commands can be reached with Up-arrow during the current session, but no command is written to persistent history and no app-server or core behavior changes.
+
 Slash commands are handled outside the normal message submission path, so accepted commands could clear the composer without becoming part of the local Up-arrow recall list. That made command-heavy workflows awkward: after running `/diff`, `/rename Better title`, or `/plan investigate this`, users had to retype the command instead of recalling and editing it like a normal prompt.
 
 # Mental model
 
-The composer owns draft state and local recall, but it does not know whether a slash command actually succeeded at the application layer. This change introduces a two-phase handoff: the composer stages the slash-command draft when it converts input into `InputResult::Command` or `InputResult::CommandWithArgs`, and `ChatWidget` either records or discards that staged history entry after dispatch decides whether the command was accepted.
+The composer owns draft state and local recall, but it does not know whether a slash command actually succeeded at the application layer. Because this PR does not involve app-server or core persistence, the recall decision stays entirely inside the TUI: the composer stages the slash-command draft when it converts input into `InputResult::Command` or `InputResult::CommandWithArgs`, and `ChatWidget` either records or discards that staged history entry after dispatch decides whether the command was accepted.
 
 Bare commands recalled from typed text use the trimmed draft. Commands selected from the popup record the canonical command text, such as `/diff`, rather than the partial filter text the user typed. Inline commands with arguments keep the original command invocation available locally even when their arguments are later prepared through the normal submission pipeline.
 
 # Non-goals
 
-This does not persist slash commands to cross-session history. It only extends the local, in-session recall list that already preserves rich composer state such as text elements, attachments, mention bindings, and pending paste placeholders.
+Persisting slash commands across sessions is intentionally out of scope. This change does not modify app-server history, core history storage, protocol events, or message submission semantics. It only records accepted slash commands in the TUI composer's local in-session recall list.
 
 This does not change command availability, command side effects, popup filtering, or the semantics of unsupported commands. Rejected commands are intentionally discarded from the staged recall slot so Up-arrow does not surface commands that the application refused to run.
 
